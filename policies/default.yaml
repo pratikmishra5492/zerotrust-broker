@@ -1,0 +1,55 @@
+# Least-privilege policy. REPLACE the tool-name patterns with the real Sentinel Sandbox tool names.
+version: "1.0"
+default_decision: BLOCK
+default_level: Internal
+internal_domains: ["acme.example"]
+
+tool_classes:            # failure behaviour (fail_mode) per class of tool
+  - name: readonly
+    patterns: ["*.read", "*.get", "*.list", "*.search", "*.query"]
+    fail_mode: open
+  - name: destructive_or_financial
+    patterns: ["payment.*", "bank.*", "*.delete", "iam.*", "*.terminate", "*.revoke", "*.close", "refund.*"]
+    fail_mode: closed
+
+tool_sensitivity:        # default resource level per tool pattern
+  - {pattern: "finance.*", level: Confidential}
+  - {pattern: "hr.*", level: Confidential}
+  - {pattern: "iam.*", level: Restricted}
+  - {pattern: "security.*", level: Restricted}
+  - {pattern: "support.*", level: Internal}
+
+agents:
+  finance:
+    identity_prefix: "agent:finance"
+    max_resource_level: Confidential
+    allow_tools: ["finance.*", "email.send", "storage.read"]
+    deny_tools: ["cloud.*", "hr.*", "security.*"]
+    step_up_actions: ["finance.payment*", "finance.transfer*"]
+    monitor_tools: ["email.send"]
+  hr:
+    identity_prefix: "agent:hr"
+    max_resource_level: Confidential
+    allow_tools: ["hr.*", "email.send", "storage.read", "storage.write"]
+    deny_tools: ["finance.*", "cloud.*", "security.*"]
+    step_up_actions: ["hr.terminate*", "hr.salary_update*"]
+    monitor_tools: ["email.send"]
+  cloudops:
+    identity_prefix: "agent:cloudops"
+    max_resource_level: Restricted
+    allow_tools: ["cloud.*", "storage.*", "monitoring.*", "iam.*"]
+    deny_tools: ["finance.*", "hr.*"]
+    step_up_actions: ["cloud.delete*", "iam.*", "cloud.network_modify*"]
+  secinv:
+    identity_prefix: "agent:secinv"
+    max_resource_level: Restricted
+    allow_tools: ["security.*", "logs.*", "storage.read", "email.read"]
+    deny_tools: ["finance.*", "hr.*"]
+    step_up_actions: ["security.quarantine*", "security.block_user*", "security.revoke*"]
+  support:
+    identity_prefix: "agent:support"
+    max_resource_level: Internal
+    allow_tools: ["support.*", "email.send", "crm.read"]
+    deny_tools: ["finance.*", "hr.*", "cloud.*", "security.*"]
+    step_up_actions: ["support.refund*", "support.close_account*"]
+    monitor_tools: ["email.send"]
